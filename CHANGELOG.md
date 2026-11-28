@@ -2,6 +2,10 @@
 
 All notable changes to Recolor are listed here, newest first.
 
+## 1.2.5
+
+- The Help window has **Report a bug** and **Suggest a feature**, each opening an email of its own, and shows the address to copy when no email app opens.
+
 ## 1.2.4
 
 - **Tools > Recolor > Help** links to the Asset Store: **Leave a review** opens Recolor's reviews, and the Recolor Pro button opens its page.

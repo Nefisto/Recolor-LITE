@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Nefisto.Recolor
 {
     // Shows the version of Recolor, its edition (Free, or Pro when Recolor Pro is in the project), a link
-    // to buy Pro, a link to review the edition in use, and how to report a bug: create a bug report and
-    // email it.
+    // to buy Pro, a link to review the edition in use, and how to get in touch: an email for a bug (with a
+    // bug report attached) or one for a feature suggestion, and the address to copy for webmail users.
     internal class RecolorHelpWindow : EditorWindow
     {
         // The Asset Store page of Recolor Pro, for the buy button.
@@ -32,7 +32,7 @@ namespace Nefisto.Recolor
         {
             var window = GetWindow<RecolorHelpWindow>(true, "Recolor Help");
 
-            window.minSize = window.maxSize = new Vector2(340f, 210f);
+            window.minSize = window.maxSize = new Vector2(340f, 230f);
         }
 
         private void OnEnable ()
@@ -97,12 +97,22 @@ namespace Nefisto.Recolor
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                GUILayout.Label("Found a bug or have a feature suggestion?", EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
+                if (EditorGUILayout.LinkButton(new GUIContent("Report a bug", $"Opens a new email to {ContactEmail}.")))
+                    Application.OpenURL(MailTo(feature: false));
 
-                if (EditorGUILayout.LinkButton(new GUIContent("Email me", ContactEmail)))
-                    Application.OpenURL(MailTo());
+                GUILayout.Label("·", EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
+
+                if (EditorGUILayout.LinkButton(new GUIContent("Suggest a feature", $"Opens a new email to {ContactEmail}.")))
+                    Application.OpenURL(MailTo(feature: true));
 
                 GUILayout.FlexibleSpace();
+            }
+
+            // For webmail users, where the links above open nothing: the address, to copy.
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label("Or write to", EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
+                EditorGUILayout.SelectableLabel(ContactEmail, EditorStyles.miniLabel, GUILayout.Height(EditorGUIUtility.singleLineHeight));
             }
 
             EditorGUILayout.Space(4f);
@@ -134,13 +144,15 @@ namespace Nefisto.Recolor
             }
         }
 
-        // A new email with the edition and version in the subject, and what to send in the body.
-        private string MailTo ()
+        // A new email with the edition, the version and what it's about in the subject, and what to write in the body.
+        private string MailTo (bool feature)
         {
             var version = proInstalled ? proVersion : liteVersion;
-            var subject = $"Recolor {Edition} {version ?? ""}".TrimEnd();
-            const string body = "What happened, and what did you expect?\n\n\n" +
-                                "For a bug, please attach the files from Tools > Recolor > Help > Create bug report.\n";
+            var subject = $"Recolor {Edition} {version ?? ""}".TrimEnd() + (feature ? " - Feature suggestion" : " - Bug");
+            var body = feature
+                ? "What would you like Recolor to do?\n\n\nWhat are you working on, and how would it help?\n\n"
+                : "What happened, and what did you expect?\n\n\n" +
+                  "Please attach the files from Tools > Recolor > Help > Create bug report.\n";
 
             return $"mailto:{ContactEmail}?subject={Uri.EscapeDataString(subject)}&body={Uri.EscapeDataString(body)}";
         }

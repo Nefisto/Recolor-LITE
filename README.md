@@ -180,7 +180,8 @@ Frames play in name order, with numbers read as numbers, so `walk_10` comes afte
 ## Help and bug reports
 
 **Tools > Recolor > Help** shows the version and the edition (Free or Pro), with links to buy Pro,
-leave a review and email me.
+leave a review, **Report a bug** and **Suggest a feature**. Each opens a new email with the version
+in the subject; when no email app opens, copy the address shown under them.
 
 To report a bug:
 
