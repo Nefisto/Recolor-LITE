@@ -2,6 +2,10 @@
 
 All notable changes to Recolor are listed here, newest first.
 
+## 1.2.7
+
+- No changes to Recolor itself: this version improves a Recolor Pro feature.
+
 ## 1.2.6
 
 - Fixed an error in the Console (*EndLayoutGroup: BeginLayoutGroup must be called first*) when pressing Esc or undoing with the colour picker open.
