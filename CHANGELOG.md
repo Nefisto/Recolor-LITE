@@ -2,6 +2,10 @@
 
 All notable changes to Recolor are listed here, newest first.
 
+## 1.2.6
+
+- Fixed an error in the Console (*EndLayoutGroup: BeginLayoutGroup must be called first*) when pressing Esc or undoing with the colour picker open.
+
 ## 1.2.5
 
 - The Help window has **Report a bug** and **Suggest a feature**, each opening an email of its own, and shows the address to copy when no email app opens.

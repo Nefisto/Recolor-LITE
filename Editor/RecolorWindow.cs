@@ -183,6 +183,10 @@ namespace Nefisto.Recolor
         internal int changedPixels;
         internal Color landedColor;
         internal bool dirty = true;
+
+        // An add-on put a result of its own in place of the From and To one.
+        [NonSerialized]
+        internal bool resultReplaced;
         internal static Texture2D wheelTexture;
         internal static GUIStyle loupeLabel;
         internal static GUIStyle shortcutLabel;
@@ -492,7 +496,7 @@ namespace Nefisto.Recolor
             // while it is off, so it can be turned back on.
             var heldBack = keepShading && !Approximately(landedColor, Target());
 
-            if (changedPixels > 0 && (heldBack || !keepShading))
+            if (!resultReplaced && changedPixels > 0 && (heldBack || !keepShading))
             {
                 EditorGUI.BeginChangeCheck();
                 keepShading = EditorGUILayout.Toggle(new GUIContent("Keep shading",
@@ -885,6 +889,16 @@ namespace Nefisto.Recolor
                 addon.BeforeRecolor();
 
             Recolor();
+            resultReplaced = false;
+
+            // The first add-on with a result of its own takes the place of this one.
+            foreach (var addon in addons)
+                if (addon.ReplaceResult())
+                {
+                    resultReplaced = true;
+
+                    break;
+                }
         }
 
         // What a click on the original image does, with each key. The keys of a clicked region only while
@@ -986,7 +1000,10 @@ namespace Nefisto.Recolor
         }
 
         // A box with a light tint behind what's drawn inside it, a little apart from the one before.
-        private readonly struct SectionBox : IDisposable
+        //
+        // A scope of Unity's, which leaves the layout alone when ExitGUI stops the drawing halfway, as Unity then
+        // throws the layout away itself. The colour picker does that on Esc and on undo.
+        private sealed class SectionBox : GUI.Scope
         {
             public SectionBox (Color tint)
             {
@@ -998,7 +1015,7 @@ namespace Nefisto.Recolor
                     EditorGUI.DrawRect(new Rect(box.x + 1f, box.y + 1f, box.width - 2f, box.height - 2f), tint);
             }
 
-            public void Dispose () => EditorGUILayout.EndVertical();
+            protected override void CloseScope () => EditorGUILayout.EndVertical();
         }
 
         // The title of a section. Clicking anywhere on it opens and closes the section; closed, the summary

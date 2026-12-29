@@ -63,6 +63,10 @@ namespace Nefisto.Recolor
         // Just before the result is worked out again.
         internal virtual void BeforeRecolor () { }
 
+        // Just after the result was worked out. True when the add-on put a result of its own in place of it,
+        // such as a palette swap, which doesn't use the From and To colours.
+        internal virtual bool ReplaceResult () => false;
+
         // The height of a row of controls in the header of the original image, under the area controls,
         // or 0 for none.
         internal virtual float OriginalHeaderHeight => 0f;
