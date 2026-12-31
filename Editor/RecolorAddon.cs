@@ -63,8 +63,8 @@ namespace Nefisto.Recolor
         // Just before the result is worked out again.
         internal virtual void BeforeRecolor () { }
 
-        // Just after the result was worked out. True when the add-on put a result of its own in place of it,
-        // such as a palette swap, which doesn't use the From and To colours.
+        // Once the selection is known, before the From and To colours are applied. True when the add-on made a
+        // result of its own, such as a palette swap: they aren't applied then.
         internal virtual bool ReplaceResult () => false;
 
         // The height of a row of controls in the header of the original image, under the area controls,
@@ -83,6 +83,9 @@ namespace Nefisto.Recolor
 
         // Draws something in place of the result, inside its frame. True when it did.
         internal virtual bool DrawResult (Rect area) => false;
+
+        // Why the result can't be saved now, or null: such as when the preview shows several images in place of it.
+        internal virtual string ResultProblem () => null;
 
         // A title for the original image preview instead of "Original image".
         internal virtual string OriginalTitle () => null;

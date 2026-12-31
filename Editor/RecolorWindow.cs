@@ -187,6 +187,10 @@ namespace Nefisto.Recolor
         // An add-on put a result of its own in place of the From and To one.
         [NonSerialized]
         internal bool resultReplaced;
+
+        // See ResultProblem, the same from the layout to the repaint.
+        [NonSerialized]
+        private string resultProblem;
         internal static Texture2D wheelTexture;
         internal static GUIStyle loupeLabel;
         internal static GUIStyle shortcutLabel;
@@ -472,7 +476,8 @@ namespace Nefisto.Recolor
             if (source != null && original == null)
                 LoadOriginal();
 
-            if (original == null)
+            // The image's file can be deleted while it's open. What was made of it stays, in case it comes back.
+            if (source == null || original == null)
             {
                 EditorGUILayout.HelpBox("Pick an image: a texture or sprite, from a PNG, an Aseprite or PSD file, or any image Unity imports.", MessageType.Info);
 
@@ -521,10 +526,14 @@ namespace Nefisto.Recolor
 
             var newPath = NewPath();
 
+            if (Event.current.type == EventType.Layout)
+                resultProblem = ResultProblem();
+
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button(new GUIContent("Save as new image", $"Saves {Path.GetFileName(newPath)} next to the image."), saveStyle, GUILayout.Height(24f)))
-                    Save(newPath);
+                using (new EditorGUI.DisabledScope(resultProblem != null))
+                    if (GUILayout.Button(new GUIContent("Save as new image", $"Saves {Path.GetFileName(newPath)} next to the image."), saveStyle, GUILayout.Height(24f)))
+                        Save(newPath);
 
                 showFileName = GUILayout.Toggle(showFileName, new GUIContent(showFileName ? "▴" : "▾", "The new image's file name."),
                     GUI.skin.button, GUILayout.Height(24f), GUILayout.Width(24f));
@@ -537,12 +546,19 @@ namespace Nefisto.Recolor
             // Shown with the ▾ closed too: it's the one thing to know before saving.
             DrawNameTaken();
 
-            if (GUILayout.Button(new GUIContent("Overwrite original", "Replaces the original file. Undo won't bring it back.")) &&
-                EditorUtility.DisplayDialog("Recolor", $"Overwrite '{source.name}'? Undo won't bring it back.", "Overwrite", "Cancel"))
-                Save(AssetDatabase.GetAssetPath(source));
+            using (new EditorGUI.DisabledScope(resultProblem != null))
+                if (GUILayout.Button(new GUIContent("Overwrite original", "Replaces the original file. Undo won't bring it back.")) &&
+                    EditorUtility.DisplayDialog("Recolor", $"Overwrite '{source.name}'? Undo won't bring it back.", "Overwrite", "Cancel"))
+                    Save(AssetDatabase.GetAssetPath(source));
+
+            if (resultProblem != null)
+                EditorGUILayout.LabelField(resultProblem, EditorStyles.wordWrappedMiniLabel);
 
             return true;
         }
+
+        // Why the result can't be saved or baked in now, or null.
+        internal string ResultProblem () => addons.Select(addon => addon.ResultProblem()).FirstOrDefault(problem => problem != null);
 
         // The field ends where the To field does, so the two line up beside the wheel.
         internal void DrawRegionControls ()
@@ -888,17 +904,8 @@ namespace Nefisto.Recolor
             foreach (var addon in addons)
                 addon.BeforeRecolor();
 
-            Recolor();
-            resultReplaced = false;
-
-            // The first add-on with a result of its own takes the place of this one.
-            foreach (var addon in addons)
-                if (addon.ReplaceResult())
-                {
-                    resultReplaced = true;
-
-                    break;
-                }
+            // The first add-on with a result of its own takes the place of the From and To colours'.
+            Recolor(() => resultReplaced = addons.Any(addon => addon.ReplaceResult()));
         }
 
         // What a click on the original image does, with each key. The keys of a clicked region only while
@@ -1003,7 +1010,7 @@ namespace Nefisto.Recolor
         //
         // A scope of Unity's, which leaves the layout alone when ExitGUI stops the drawing halfway, as Unity then
         // throws the layout away itself. The colour picker does that on Esc and on undo.
-        private sealed class SectionBox : GUI.Scope
+        internal sealed class SectionBox : GUI.Scope
         {
             public SectionBox (Color tint)
             {
@@ -1762,7 +1769,9 @@ namespace Nefisto.Recolor
 
         internal int IndexOf (Color32 colour) => colourIndex.TryGetValue(colour.r | colour.g << 8 | colour.b << 16, out var index) ? index : -1;
 
-        internal void Recolor ()
+        // With replaced, asks for a result from elsewhere once the selection is known. When there is one, the
+        // rest is left out: it takes most of the time, and wouldn't show.
+        internal void Recolor (Func<bool> replaced = null)
         {
             dirty = false;
             matchByHue = UsesHue();
@@ -1816,6 +1825,9 @@ namespace Nefisto.Recolor
 
                 BuildShade(region);
             }
+
+            if (replaced != null && replaced())
+                return;
 
             for (var i = 0; i < pixels.Length; i++)
             {

@@ -2,6 +2,11 @@
 
 All notable changes to Recolor are listed here, newest first.
 
+## 1.3.0
+
+- Fixed errors in the Console when the file of the open image is deleted. What was made of it stays in the window.
+- The Help window lists what Recolor Pro has now, Palette swap included.
+
 ## 1.2.7
 
 - No changes to Recolor itself: this version improves a Recolor Pro feature.

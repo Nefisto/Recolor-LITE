@@ -195,7 +195,7 @@ To report a bug:
 ## Recolor Pro
 
 [Recolor Pro](https://assetstore.unity.com/packages/tools/sprite-management/recolor-pro-425520), on the Unity Asset Store, adds what sprite sheets need: the selection found on every
-frame, steps, stored selections, colour variants and transition sheets. It adds them to the
+frame, palette swaps, steps, stored selections, colour variants and transition sheets. It adds them to the
 same Recolor window.
 
 Recolor Pro already includes this package, so you can install Pro over it and everything keeps

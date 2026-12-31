@@ -5,3 +5,4 @@ using System.Runtime.CompilerServices;
 
 // The development tools, kept out of the packages, open bug reports through them too.
 [assembly: InternalsVisibleTo("Nefisto.Recolor.Dev.Editor")]
+[assembly: InternalsVisibleTo("Nefisto.Recolor.Dev.Tests")]
