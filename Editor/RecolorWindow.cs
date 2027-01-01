@@ -87,6 +87,45 @@ namespace Nefisto.Recolor
         [SerializeField]
         internal float minSaturation = 0.1f;
 
+        // Colours that never change and are never selected, such as the outline, and how close to one of them a
+        // colour has to be to count as it: 0 is only the same colour, and 100 is twice where it starts.
+        [SerializeField]
+        internal List<Color32> keptColours = new();
+
+        [SerializeField]
+        internal float keepTolerance = DefaultKeepTolerance;
+
+        internal const float DefaultKeepTolerance = 50f;
+
+        // How different it is, in OKLab, at that tolerance. Two tones of one outline are under it, and the darkest
+        // shade of what's inside is over it.
+        private const float KeepDistance = 0.07f;
+
+        // The next click on the original image adds its colour to them.
+        [NonSerialized]
+        internal bool pickingKept;
+
+        // From that click until the button is up, so a drag doesn't go on to paint the selection.
+        [NonSerialized]
+        private bool pickedKept;
+
+        // The image they were loaded for. Another image loads its own.
+        [NonSerialized]
+        private string keptGuid;
+
+        // Which colours of the image are kept, and what that was worked out from.
+        [NonSerialized]
+        private bool[] kept;
+
+        [NonSerialized]
+        private Color32[] keptOf;
+
+        [NonSerialized]
+        private List<Color32> keptFrom;
+
+        [NonSerialized]
+        private float keptTolerance;
+
         [SerializeField]
         internal AreaMode area = AreaMode.WholeImage;
 
@@ -188,6 +227,18 @@ namespace Nefisto.Recolor
         [NonSerialized]
         internal bool resultReplaced;
 
+        // The line left free under the To field, beside the wheel: an add-on can say there why the result isn't the
+        // To colour's, and nothing below moves when it does.
+        [NonSerialized]
+        internal Rect underTo;
+
+        // See DrawMask, the same from the layout to the repaint.
+        [NonSerialized]
+        private bool showsMask;
+
+        [NonSerialized]
+        private int maskPixels;
+
         // See ResultProblem, the same from the layout to the repaint.
         [NonSerialized]
         private string resultProblem;
@@ -198,9 +249,6 @@ namespace Nefisto.Recolor
         private static GUIStyle titleStyle;
         private static GUIStyle saveStyle;
 
-        // Where the From field starts, for the To field to start there too.
-        [NonSerialized]
-        private float fromRowLeft;
         private static GUIStyle changedStyle;
         internal Vector2 optionsScroll;
         internal float settingsWidth;
@@ -266,13 +314,19 @@ namespace Nefisto.Recolor
             foreach (var addon in addons)
                 addon.OnDisable();
 
+            SaveKept();
             ReleasePreviews();
         }
 
         internal void OnUndoRedo ()
         {
             if (source != loadedSource)
+            {
+                // The undo already put back the Keep colours of the image it goes to, which aren't the ones of the
+                // image that was open: nothing is left to save there.
+                keptGuid = null;
                 LoadOriginal();
+            }
             else
                 foreach (var addon in addons)
                     addon.OnUndoRedo();
@@ -288,6 +342,13 @@ namespace Nefisto.Recolor
 
             // Esc clears the selection, unless it is ending the edit of a text field.
             var current = Event.current;
+
+            if (current.type == EventType.KeyDown && current.keyCode == KeyCode.Escape && pickingKept)
+            {
+                pickingKept = false;
+                current.Use();
+                Repaint();
+            }
 
             if (current.type == EventType.KeyDown && current.keyCode == KeyCode.Escape && !EditorGUIUtility.editingTextField &&
                 area == AreaMode.ClickedRegion && HasSelection())
@@ -434,13 +495,72 @@ namespace Nefisto.Recolor
             EditorGUILayout.Space();
             EditorGUI.BeginChangeCheck();
 
-            DrawFromRow();
-            DrawToRow();
+            // The settings are in three blocks, one after another in another colour: From and To, Keep, and how
+            // the colours are matched.
+            using (new RowBox(OddRowColour))
+            {
+                DrawFromRow();
+                DrawToRow();
 
-            foreach (var addon in addons)
-                addon.AfterColours();
+                foreach (var addon in addons)
+                    addon.AfterColours();
+            }
 
-            EditorGUILayout.Space();
+            using (new RowBox(EvenRowColour))
+                DrawKept();
+
+            if (EditorGUI.EndChangeCheck())
+                dirty = true;
+
+            using (new RowBox(OddRowColour))
+                if (!DrawMatching())
+                    return false;
+
+            // Saving is a group of its own, apart from the matching settings above.
+            EditorGUILayout.Space(8f);
+            LoadFileNameOfImage();
+
+            // Save as new image is the usual way, so it stands out. The ▾ beside it shows its File name, like
+            // the settings of Generate variants, and Overwrite original comes after, on a line of its own.
+            saveStyle ??= new GUIStyle(GUI.skin.button) { fontStyle = FontStyle.Bold };
+
+            var newPath = NewPath();
+
+            if (Event.current.type == EventType.Layout)
+                resultProblem = ResultProblem();
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                using (new EditorGUI.DisabledScope(resultProblem != null))
+                    if (GUILayout.Button(new GUIContent("Save as new image", $"Saves {Path.GetFileName(newPath)} next to the image."), saveStyle, GUILayout.Height(24f)))
+                        Save(newPath);
+
+                showFileName = GUILayout.Toggle(showFileName, new GUIContent(showFileName ? "▴" : "▾", "The new image's file name."),
+                    GUI.skin.button, GUILayout.Height(24f), GUILayout.Width(24f));
+            }
+
+            if (showFileName)
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                    DrawFileName();
+
+            // Shown with the ▾ closed too: it's the one thing to know before saving.
+            DrawNameTaken();
+
+            using (new EditorGUI.DisabledScope(resultProblem != null))
+                if (GUILayout.Button(new GUIContent("Overwrite original", "Replaces the original file. Undo won't bring it back.")) &&
+                    EditorUtility.DisplayDialog("Recolor", $"Overwrite '{source.name}'? Undo won't bring it back.", "Overwrite", "Cancel"))
+                    Save(AssetDatabase.GetAssetPath(source));
+
+            if (resultProblem != null)
+                EditorGUILayout.LabelField(resultProblem, EditorStyles.wordWrappedMiniLabel);
+
+            return true;
+        }
+
+        // How the colours are matched. False without an image, as there is nothing to save then.
+        private bool DrawMatching ()
+        {
+            EditorGUI.BeginChangeCheck();
 
             if (UsesHue())
             {
@@ -495,7 +615,6 @@ namespace Nefisto.Recolor
                     addon.DrawAfterRegion();
             }
 
-
             // When the lightest or darkest shade would pass the limit, Keep shading moves every shade only
             // as far as fits, and this shows where the From colour went. The option shows only then, or
             // while it is off, so it can be turned back on.
@@ -515,44 +634,6 @@ namespace Nefisto.Recolor
                         EditorGUILayout.ColorField(new GUIContent("From lands on",
                             "The To colour would push the lightest or darkest shades past the limit and merge them, so every shade moved only as far as fits. A slightly lighter or darker To colour moves the From colour closer to it, or Keep shading can be turned off."), landedColor);
             }
-
-            // Saving is a group of its own, apart from the matching settings above.
-            EditorGUILayout.Space(8f);
-            LoadFileNameOfImage();
-
-            // Save as new image is the usual way, so it stands out. The ▾ beside it shows its File name, like
-            // the settings of Generate variants, and Overwrite original comes after, on a line of its own.
-            saveStyle ??= new GUIStyle(GUI.skin.button) { fontStyle = FontStyle.Bold };
-
-            var newPath = NewPath();
-
-            if (Event.current.type == EventType.Layout)
-                resultProblem = ResultProblem();
-
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                using (new EditorGUI.DisabledScope(resultProblem != null))
-                    if (GUILayout.Button(new GUIContent("Save as new image", $"Saves {Path.GetFileName(newPath)} next to the image."), saveStyle, GUILayout.Height(24f)))
-                        Save(newPath);
-
-                showFileName = GUILayout.Toggle(showFileName, new GUIContent(showFileName ? "▴" : "▾", "The new image's file name."),
-                    GUI.skin.button, GUILayout.Height(24f), GUILayout.Width(24f));
-            }
-
-            if (showFileName)
-                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
-                    DrawFileName();
-
-            // Shown with the ▾ closed too: it's the one thing to know before saving.
-            DrawNameTaken();
-
-            using (new EditorGUI.DisabledScope(resultProblem != null))
-                if (GUILayout.Button(new GUIContent("Overwrite original", "Replaces the original file. Undo won't bring it back.")) &&
-                    EditorUtility.DisplayDialog("Recolor", $"Overwrite '{source.name}'? Undo won't bring it back.", "Overwrite", "Cancel"))
-                    Save(AssetDatabase.GetAssetPath(source));
-
-            if (resultProblem != null)
-                EditorGUILayout.LabelField(resultProblem, EditorStyles.wordWrappedMiniLabel);
 
             return true;
         }
@@ -583,6 +664,47 @@ namespace Nefisto.Recolor
         }
 
         internal bool HasSelection () => seeds.Count > 0 || addedPixels.Count > 0 || removedPixels.Count > 0;
+
+        // A palette swap goes only in the selected part, and in the whole image with nothing selected.
+        internal bool HasMask => area == AreaMode.ClickedRegion && HasSelection();
+
+        // The pixels it goes in, or null for all of them.
+        internal bool[] Mask () => HasMask && lastRegion?.Length == pixelCache.Length ? lastRegion : null;
+
+        // At the top of a palette swap: whether it's masked. Always one line high, so nothing moves when that changes.
+        internal void DrawMask (string also = "")
+        {
+            if (Event.current.type == EventType.Layout)
+                (showsMask, maskPixels) = (HasMask, HasMask && lastRegion != null ? lastRegion.Count(inside => inside) : 0);
+
+            const float buttonWidth = 100f;
+            var row = EditorGUILayout.GetControlRect();
+            var note = new Rect(row.x, row.y, row.width - buttonWidth - 4f, row.height);
+            var button = new Rect(row.xMax - buttonWidth, row.y, buttonWidth, row.height);
+
+            if (Event.current.type == EventType.Repaint && showsMask)
+                EditorGUI.DrawRect(note, new Color(0.24f, 0.49f, 0.91f, 0.35f));
+
+            note.xMin += 4f;
+
+            GUI.Label(note, new GUIContent(showsMask ? $"Masked: only the selection, {Pixels(maskPixels)}" : area == AreaMode.ClickedRegion ? "No mask: click a part to select it" : "No mask: the whole image",
+                $"With something selected on the original image, the new colours go only there. With nothing selected, they go in the whole image. {also}".TrimEnd()), showsMask ? EditorStyles.miniBoldLabel : EditorStyles.miniLabel);
+
+            if (showsMask)
+            {
+                if (GUI.Button(button, new GUIContent("Clear selection", "The new colours go in the whole image again. Esc does the same."), EditorStyles.miniButton))
+                    ClearSelection();
+            }
+            else
+            {
+                using (new EditorGUI.DisabledScope(area == AreaMode.ClickedRegion))
+                    if (GUI.Button(button, new GUIContent("Select a part", "Sets Area to Clicked region: then click a part on the original image."), EditorStyles.miniButton))
+                    {
+                        area = AreaMode.ClickedRegion;
+                        ClearSelection();
+                    }
+            }
+        }
 
         // Starts the selection from every pixel the From colour matches.
         // Area set to Clicked region, as picking it in the Area menu does.
@@ -627,39 +749,169 @@ namespace Nefisto.Recolor
 
         internal void DrawFromRow ()
         {
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                fromColor = EditorGUILayout.ColorField(new GUIContent("From", "The colour to replace. A click on the original image picks it; a zoom around the cursor shows the pixels, and holding Alt shows only the colour."), fromColor);
+            var row = EditorGUILayout.GetControlRect();
 
-                if (Event.current.type == EventType.Repaint)
-                    fromRowLeft = GUILayoutUtility.GetLastRect().x;
-
-                GUILayout.Space(WheelSize + 4f);
-            }
+            row.width -= WheelSize + 4f;
+            fromColor = EditorGUI.ColorField(row, new GUIContent("From", "The colour to replace. A click on the original image picks it; a zoom around the cursor shows the pixels, and holding Alt shows only the colour."), fromColor);
         }
 
-        // The colour field sits centred beside the wheel. Inside its column the layout moves it a few pixels
-        // right, so it starts where the From field does, to line up with it.
+        // The colour field sits centred beside the wheel, as wide as the From one.
         internal void DrawToRow ()
         {
-            using (new EditorGUILayout.HorizontalScope())
+            var row = EditorGUILayout.GetControlRect(true, WheelSize);
+            var field = new Rect(row.x, row.y + (WheelSize - EditorGUIUtility.singleLineHeight) * 0.5f, row.width - WheelSize - 4f, EditorGUIUtility.singleLineHeight);
+
+            toColor = EditorGUI.ColorField(field, new GUIContent("To", "Where that colour goes. Its shades follow."), toColor);
+            DrawWheel(new Rect(row.xMax - WheelSize, row.y, WheelSize, WheelSize));
+            underTo = new Rect(row.x, row.yMax - EditorGUIUtility.singleLineHeight, field.width, EditorGUIUtility.singleLineHeight);
+        }
+
+        // The colours that never change, each with an X, and the button that picks one more on the original image.
+        private void DrawKept ()
+        {
+            const float chipWidth = 42f;
+            const float addWidth = 44f;
+
+            // By the width of the column, which is known in the layout too.
+            var perLine = Mathf.Max(1, Mathf.FloorToInt((settingsWidth - EditorGUIUtility.labelWidth - addWidth - 50f) / chipWidth));
+            var lines = Mathf.Max(1, Mathf.CeilToInt((float) keptColours.Count / perLine));
+            var line = EditorGUIUtility.singleLineHeight + EditorGUIUtility.standardVerticalSpacing;
+            var removed = -1;
+
+            var row = EditorGUILayout.GetControlRect(true, lines * line - EditorGUIUtility.standardVerticalSpacing);
+            var left = row.x + EditorGUIUtility.labelWidth + 2f;
+            GUI.Label(new Rect(row.x, row.y, EditorGUIUtility.labelWidth, EditorGUIUtility.singleLineHeight), new GUIContent("Keep",
+                "Colours that never change and are never selected, such as the outline, the skin or the eyes. They're dark on the original image. Each image has its own."), EditorStyles.label);
+
+            for (var i = 0; i < keptColours.Count; i++)
             {
-                using (new EditorGUILayout.VerticalScope(GUILayout.Height(WheelSize)))
+                var chip = new Rect(left + i % perLine * chipWidth, row.y + i / perLine * line, chipWidth - 4f, EditorGUIUtility.singleLineHeight);
+                var swatch = new Rect(chip.x, chip.y + 1f, chip.width - 18f, chip.height - 2f);
+
+                if (Event.current.type == EventType.Repaint)
                 {
-                    GUILayout.FlexibleSpace();
-
-                    var rect = EditorGUILayout.GetControlRect();
-
-                    if (fromRowLeft > 0f)
-                        rect.xMin = fromRowLeft;
-
-                    toColor = EditorGUI.ColorField(rect, new GUIContent("To", "Where that colour goes. Its shades follow."), toColor);
-                    GUILayout.FlexibleSpace();
+                    EditorGUI.DrawRect(swatch, Color.black);
+                    EditorGUI.DrawRect(new Rect(swatch.x + 1f, swatch.y + 1f, swatch.width - 2f, swatch.height - 2f), keptColours[i]);
                 }
 
-                DrawWheel(GUILayoutUtility.GetRect(WheelSize, WheelSize, GUILayout.Width(WheelSize), GUILayout.Height(WheelSize)));
+                GUI.Label(swatch, new GUIContent("", "#" + ColorUtility.ToHtmlStringRGB(keptColours[i])));
+
+                if (GUI.Button(new Rect(swatch.xMax, chip.y, 18f, chip.height), new GUIContent("X", "This colour can change again."), EditorStyles.miniButton))
+                    removed = i;
             }
+
+            var add = new Rect(row.xMax - addWidth, row.y, addWidth, EditorGUIUtility.singleLineHeight);
+
+            pickingKept = GUI.Toggle(add, pickingKept, new GUIContent("Add", "Then click a colour on the original image. Esc leaves it."), EditorStyles.miniButton);
+
+            if (keptColours.Count == 0)
+                GUI.Label(new Rect(left, row.y, add.x - left - 2f, EditorGUIUtility.singleLineHeight), pickingKept ? "Click it on the original image" : "None", EditorStyles.miniLabel);
+
+            if (removed >= 0)
+            {
+                keptColours.RemoveAt(removed);
+                dirty = true;
+            }
+
+            // The number of controls stays the same from the layout to the repaint, also after an X.
+            if (keptColours.Count > 0 || removed >= 0)
+                keepTolerance = EditorGUILayout.Slider(new GUIContent("Keep tolerance",
+                    "How close to one of them a colour has to be to stay too, such as another tone of the outline. 0 keeps only the same colour. Lower it when a dark shade next to the outline stays by mistake."), keepTolerance, 0f, 100f);
+
+            // Once a drag of the slider ends, and after an undo too.
+            if (Event.current.type == EventType.Repaint && GUIUtility.hotControl == 0)
+                SaveKept();
         }
+
+        internal void Keep (Color32 colour)
+        {
+            colour.a = 255;
+
+            if (!keptColours.Contains(colour))
+                keptColours.Add(colour);
+
+            dirty = true;
+        }
+
+        private void SaveKept ()
+        {
+            if (keptGuid != null)
+                RecolorKeptColours.Set(keptGuid, keptColours, keepTolerance);
+        }
+
+        // Each image keeps its own. The ones of the image before are saved first.
+        private void LoadKept ()
+        {
+            var guid = source == null ? "" : AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(source));
+
+            if (guid == keptGuid)
+                return;
+
+            SaveKept();
+            keptGuid = guid;
+            pickingKept = false;
+
+            var entry = string.IsNullOrEmpty(guid) ? null : RecolorKeptColours.Find(guid);
+
+            keptColours = entry == null ? new List<Color32>() : new List<Color32>(entry.colours);
+            keepTolerance = entry?.tolerance ?? DefaultKeepTolerance;
+        }
+
+        // For each colour of the image, whether it's one of the Keep colours or close enough to one.
+        internal bool[] Kept ()
+        {
+            CachePixels();
+
+            if (kept != null && keptOf == colours && keptTolerance == keepTolerance && keptFrom.SequenceEqual(keptColours))
+                return kept;
+
+            kept = new bool[colours.Length];
+            keptOf = colours;
+            keptTolerance = keepTolerance;
+            keptFrom = new List<Color32>(keptColours);
+
+            if (keptColours.Count == 0)
+                return kept;
+
+            var labs = keptColours.Select(Lab).ToList();
+            var limit = keepTolerance / DefaultKeepTolerance * KeepDistance + 0.0001f;
+
+            for (var k = 0; k < colours.Length; k++)
+            {
+                var lab = Lab(colours[k]);
+
+                foreach (var each in labs)
+                    kept[k] |= (each - lab).magnitude <= limit;
+            }
+
+            return kept;
+        }
+
+        internal bool IsKept (Color32 colour)
+        {
+            var known = Kept();
+            var index = IndexOf(colour);
+
+            return index >= 0 && known[index];
+        }
+
+        // OKLab: lightness in x, and two axes of colour. Distances in it are close to how different two
+        // colours look, which they aren't in RGB.
+        internal static Vector3 Lab (Color32 colour)
+        {
+            var linear = ((Color) colour).linear;
+            var l = Mathf.Pow(0.4122214708f * linear.r + 0.5363325363f * linear.g + 0.0514459929f * linear.b, 1f / 3f);
+            var m = Mathf.Pow(0.2119034982f * linear.r + 0.6806995451f * linear.g + 0.1073969566f * linear.b, 1f / 3f);
+            var s = Mathf.Pow(0.0883024619f * linear.r + 0.2817188376f * linear.g + 0.6299787005f * linear.b, 1f / 3f);
+
+            return new Vector3(
+                0.2104542553f * l + 0.7936177850f * m - 0.0040720468f * s,
+                1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s,
+                0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s);
+        }
+
+        // The veil over what isn't selected, or over the Keep colours alone.
+        private bool ShowsShade => regionShade != null && (area == AreaMode.ClickedRegion || keptColours.Count > 0);
 
         internal void DrawPreviews (Rect area)
         {
@@ -681,7 +933,7 @@ namespace Nefisto.Recolor
             {
                 EditorGUI.DrawTextureTransparent(image, original, ScaleMode.ScaleToFit);
 
-                if (this.area == AreaMode.ClickedRegion && regionShade != null && Event.current.type == EventType.Repaint)
+                if (ShowsShade && Event.current.type == EventType.Repaint)
                     GUI.DrawTexture(image, regionShade, ScaleMode.ScaleToFit, true);
             }
 
@@ -828,7 +1080,7 @@ namespace Nefisto.Recolor
             // How much changed, in the top right corner, on a grey note like the keys.
             changedStyle ??= new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleCenter };
 
-            var changed = new GUIContent($"{changedPixels} of {original.width * original.height} pixels changed");
+            var changed = new GUIContent($"{changedPixels} of {original.width * original.height} pixels changed{(resultReplaced && HasMask ? ", masked" : "")}");
             var changedWidth = changedStyle.CalcSize(changed).x + 8f;
             var note = new Rect(frame.xMax - 6f - changedWidth, frame.y + 3f, changedWidth, PreviewTitleHeight - 2f);
 
@@ -912,7 +1164,7 @@ namespace Nefisto.Recolor
         // it is on.
         private (string keys, string action)[] Keys ()
         {
-            var keys = new List<(string, string)> { ("Click", "Pick the From colour"), ("Hold Alt", "Hide the zoom") };
+            var keys = new List<(string, string)> { ("Click", pickingKept ? "Add to the Keep colours" : "Pick the From colour"), ("Hold Alt", "Hide the zoom") };
 
             if (area == AreaMode.ClickedRegion)
                 keys.AddRange(new[]
@@ -1020,6 +1272,23 @@ namespace Nefisto.Recolor
 
                 if (Event.current.type == EventType.Repaint)
                     EditorGUI.DrawRect(new Rect(box.x + 1f, box.y + 1f, box.width - 2f, box.height - 2f), tint);
+            }
+
+            protected override void CloseScope () => EditorGUILayout.EndVertical();
+        }
+
+        internal static Color EvenRowColour => EditorGUIUtility.isProSkin ? new Color(1f, 1f, 1f, 0.04f) : new Color(0f, 0f, 0f, 0.04f);
+        internal static Color OddRowColour => EditorGUIUtility.isProSkin ? new Color(0f, 0f, 0f, 0.18f) : new Color(0f, 0f, 0f, 0.12f);
+
+        // A colour behind the rows inside it, up to halfway to the ones beside it. The same kind of scope, for the same reason.
+        internal sealed class RowBox : GUI.Scope
+        {
+            public RowBox (Color colour)
+            {
+                var row = EditorGUILayout.BeginVertical();
+
+                if (Event.current.type == EventType.Repaint)
+                    EditorGUI.DrawRect(new Rect(row.x - 2f, row.y - 1f, row.width + 4f, row.height + 2f), colour);
             }
 
             protected override void CloseScope () => EditorGUILayout.EndVertical();
@@ -1146,8 +1415,28 @@ namespace Nefisto.Recolor
             if (blocked != null && blocked.Any(rect => rect.Contains(current.mousePosition)))
                 return;
 
+            if (current.type == EventType.MouseUp || current.type == EventType.MouseDown)
+                pickedKept = false;
+
             if (!TryGetPixel(image, current.mousePosition, out var hovered, out var coords))
                 return;
+
+            // The From colour and the selection stay as they are.
+            if (pickingKept && current.type == EventType.MouseDown && current.button == 0)
+            {
+                if (hovered.a > 0f)
+                {
+                    Keep(hovered);
+                    pickingKept = false;
+                    pickedKept = true;
+                }
+
+                current.Use();
+                Repaint();
+            }
+
+            if (pickedKept && current.type == EventType.MouseDrag)
+                current.Use();
 
             // Single pixel: a click starts a new selection with that pixel, Shift adds and the remove key takes
             // away, and dragging keeps doing the same.
@@ -1313,7 +1602,7 @@ namespace Nefisto.Recolor
 
             GUI.DrawTextureWithTexCoords(drawn, original, uv, true);
 
-            if (area == AreaMode.ClickedRegion && regionShade != null)
+            if (ShowsShade)
                 GUI.DrawTextureWithTexCoords(drawn, regionShade, uv, true);
 
             var centre = new Rect(view.x + radius * LoupeCell, view.y + radius * LoupeCell, LoupeCell, LoupeCell);
@@ -1485,6 +1774,7 @@ namespace Nefisto.Recolor
         {
             ReleasePreviews();
             loadedSource = source;
+            LoadKept();
 
             if (source == null)
                 return;
@@ -1796,9 +2086,10 @@ namespace Nefisto.Recolor
 
             // How much each colour matches the From colour, then each pixel takes its colour's.
             var colourWeight = new float[colourCount];
+            var keeps = Kept();
 
             for (var k = 0; k < colourCount; k++)
-                colourWeight[k] = Weight(colours[k], fromH);
+                colourWeight[k] = keeps[k] ? 0f : Weight(colours[k], fromH);
 
             for (var i = 0; i < pixels.Length; i++)
                 weights[i] = colourWeight[colourOf[i]];
@@ -1815,6 +2106,9 @@ namespace Nefisto.Recolor
             {
                 var region = FindRegion(pixels, weights, out var painted);
 
+                for (var i = 0; i < pixels.Length; i++)
+                    region[i] &= !keeps[colourOf[i]];
+
                 lastRegion = (bool[]) region.Clone();
                 nearRegion = Grow(region);
                 active = new float[weights.Length];
@@ -1823,7 +2117,20 @@ namespace Nefisto.Recolor
                 for (var i = 0; i < weights.Length; i++)
                     active[i] = region[i] ? painted[i] ? 1f : weights[i] : 0f;
 
-                BuildShade(region);
+                BuildShade(HasSelection() || keptColours.Count == 0 ? region : NotKept());
+            }
+            else if (keptColours.Count > 0)
+                BuildShade(NotKept());
+
+            // Clear pixels too, so nothing is dark around the image.
+            bool[] NotKept ()
+            {
+                var free = new bool[pixels.Length];
+
+                for (var i = 0; i < pixels.Length; i++)
+                    free[i] = pixels[i].a == 0 || !keeps[colourOf[i]];
+
+                return free;
             }
 
             if (replaced != null && replaced())
@@ -1939,6 +2246,9 @@ namespace Nefisto.Recolor
                     continue;
 
                 var colour = colourOf[i];
+
+                if (keeps[colour])
+                    continue;
 
                 // A pure colour is never a mix, so most pixels skip the clean edges check at once.
                 if (cleanEdges && pixel.a > 0f && !isPureFull[colour] && !isPureOther[colour] && TryUnmix(pixels, i, pureFull, pureOther, Move, out var mixed))

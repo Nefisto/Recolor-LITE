@@ -19,6 +19,12 @@ you save go next to the originals.
    headband and on the backpack, and the outline stays as it is.
 4. Click **Save as new image**: `melon_recolored.png` is saved beside it.
 
+## Change each colour on its own
+
+1. Open **melon.png** and look at **Palette swap**, under the save buttons: it lists the colours of the image.
+2. Click a colour in the original image to find its row, then the colour after the arrow to change it.
+3. Click **Clear** to take every change back.
+
 ## Recolor only some parts
 
 1. Set **Area** to **Clicked region**.

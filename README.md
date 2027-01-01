@@ -60,6 +60,10 @@ The shortcuts for the original image are listed under it in the window.
 
 Which pixels count as the From colour depends on whether it has a hue.
 
+**Keep** holds colours that never change and are never selected, such as the outline, the skin or the eyes. Click **Add**, then
+the colour on the original image, where the kept ones show dark. **Keep tolerance** sets how close a colour has to be to stay
+with them, such as another tone of the outline: 0 keeps only the same colour. Each image has its own.
+
 **A colour with a hue** (red, green, blue...) is matched by hue, so all its shades are taken, light
 or dark:
 
@@ -101,6 +105,42 @@ The option shows only when it's holding the colour back, or while it's off:
   lighter or darker To colour moves it closer.
 - **Off:** the From colour lands on the To colour exactly, and the shades past the limit are cut
   there, so some of them merge.
+
+## Palette swap
+
+Changes the colours of the image one by one, each to the one you pick, with no tolerance and no
+shading worked out: it suits pixel art, with few colours. The table lists every colour of the image, the
+256 most used ones when there are more.
+
+- Click the colour after the arrow to change it. The result then shows the palette swap, not the From
+  and To colours; **From / To**, under the To colour, goes back to them.
+- **X** takes one colour back, and **Clear** all of them.
+- A click on the original image picks the row of that colour.
+- With something selected (**Area** on **Clicked region**), the new colours go only there. The line at the
+  top of the section says **Masked** then, and **Clear selection** or Esc goes back to the whole image.
+- The **Keep** colours stay as they are, and their rows say so.
+
+**Import...** reads a palette into the table: .hex, .gpl, .pal, .json or Adobe .ase, such as the ones from
+Lospec or Aseprite. **Match by**, under it, sets how the colours of the image take the ones of the palette:
+
+- **Closest** gives every colour of the image the one of the palette that looks closest to it.
+- **Brightness** goes from the darkest to the lightest, which keeps the shading when the palette's hues are far
+  from the image's. Most palettes start with this one.
+- With either of them, the pixels of a smooth edge blend the new colours at its sides, in images with more than 64
+  colours.
+- **Index** goes by place: the first colour of the palette takes the place of the first of the image, and so on. It's
+  for a file exported here, and one that looks like it starts with this.
+
+The palette stays there for the next image: click one of the three to use it. **X** takes it out.
+
+**Export...** saves the colours of the image, the new ones included, as HEX, JSON, ASE or GPL. Change the file in
+another tool, keep the order, and import it back: each colour goes to its place.
+
+**Save table as** keeps the table under a name, for this image. Click a stored one to put it in the table, and
+again to take it out; its **⋮** exports it. They're stored in `ProjectSettings/RecolorTables.json`, and Recolor
+Pro lists them too. What isn't stored goes when another image is opened.
+
+**Save as new image** saves what the result shows.
 
 ## Recolouring only some parts
 
@@ -195,7 +235,8 @@ To report a bug:
 ## Recolor Pro
 
 [Recolor Pro](https://assetstore.unity.com/packages/tools/sprite-management/recolor-pro-425520), on the Unity Asset Store, adds what sprite sheets need: the selection found on every
-frame, palette swaps, steps, stored selections, colour variants and transition sheets. It adds them to the
+frame, palette swaps that keep the shading, with many palettes side by side, all saved at once, steps, stored
+selections, colour variants and transition sheets. It adds them to the
 same Recolor window.
 
 Recolor Pro already includes this package, so you can install Pro over it and everything keeps

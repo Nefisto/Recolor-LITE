@@ -17,7 +17,7 @@ namespace Nefisto.Recolor
 
         internal const string ContactEmail = "nefisto.developer@gmail.com";
 
-        private const string ProFeatures = "Pro adds Palette swap, Apply to all frames, Variants, Transition sheets, Steps and Selections.";
+        private const string ProFeatures = "Pro adds palettes that keep the shading and are saved all at once, Apply to all frames, Variants, Transition sheets, Steps and Selections.";
 
         // The logo's height in the window; its width follows the image.
         private const float LogoHeight = 36f;

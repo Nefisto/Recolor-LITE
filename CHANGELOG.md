@@ -2,6 +2,15 @@
 
 All notable changes to Recolor are listed here, newest first.
 
+## 1.3.1
+
+- **Palette swap**, a new section: every colour of the image in a table, each changing to the one you pick. The Keep colours stay.
+  - **Import...** puts a .hex, .gpl, .pal, .json or Adobe .ase palette in the table, such as the ones from Lospec or Aseprite, and **Export...** saves the colours as HEX, JSON, ASE or GPL. **Match by** sets how the image takes an imported palette: by the closest colour, by brightness or by index. Smooth edges blend the new colours.
+  - **Save table as** keeps tables for each image, to go back to with a click.
+  - With something selected on the image, the new colours go only there, and a line in the section says it's **Masked**. With nothing selected, they go in the whole image.
+- **Keep**, in the settings: colours that never change and are never selected, such as the outline, the skin or the eyes. Click **Add**, then the colour on the original image. **Keep tolerance** sets how close another tone has to be to stay with it, and each image has its own.
+- The settings are in three blocks of colour: From and To, Keep, and how the colours are matched.
+
 ## 1.3.0
 
 - Fixed errors in the Console when the file of the open image is deleted. What was made of it stays in the window.

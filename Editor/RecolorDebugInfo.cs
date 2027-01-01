@@ -92,6 +92,8 @@ namespace Nefisto.Recolor
             public float rgbTolerance;
             public float rgbFeather;
             public float minSaturation;
+            public List<Color32> keptColours;
+            public float keepTolerance;
             public string area;
             public string tool;
             public bool contiguous;
@@ -188,6 +190,8 @@ namespace Nefisto.Recolor
             rgbTolerance = window.rgbTolerance,
             rgbFeather = window.rgbFeather,
             minSaturation = window.minSaturation,
+            keptColours = window.keptColours,
+            keepTolerance = window.keepTolerance,
             area = window.area.ToString(),
             tool = window.tool.ToString(),
             contiguous = window.contiguous,
