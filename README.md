@@ -18,6 +18,7 @@ old colour changes and no fringe of it is left behind.
 - [Matching settings](#matching-settings)
 - [Clean edges](#clean-edges)
 - [Keep shading](#keep-shading)
+- [Palette swap](#palette-swap)
 - [Recolouring only some parts](#recolouring-only-some-parts)
 - [Sprite sheets](#sprite-sheets)
 - [Saving](#saving)
@@ -78,6 +79,8 @@ or dark:
 
 Each way keeps its own numbers, so switching between a colour and a grey doesn't lose your settings.
 
+Hold **Ctrl** (Cmd on Mac) while dragging a slider to move it in whole numbers.
+
 ## Clean edges
 
 With anti-aliasing, the pixels between a red cape and its black outline are dark reds: part red,
@@ -108,39 +111,109 @@ The option shows only when it's holding the colour back, or while it's off:
 
 ## Palette swap
 
-Changes the colours of the image one by one, each to the one you pick, with no tolerance and no
-shading worked out: it suits pixel art, with few colours. The table lists every colour of the image, the
-256 most used ones when there are more.
+Changes the colours of the image all at once, in place of the From and To colours: each one to the colour you pick, or
+to one of a palette. The table lists every colour of the image, the 256 most used ones when there are more.
 
-- Click the colour after the arrow to change it. The result then shows the palette swap, not the From
-  and To colours; **From / To**, under the To colour, goes back to them.
+- Click the colour after the arrow to change it. The result then shows the palette swap; **From / To**, under the To
+  colour, goes back to the From and To colours.
 - **X** takes one colour back, and **Clear** all of them.
 - A click on the original image picks the row of that colour.
 - With something selected (**Area** on **Clicked region**), the new colours go only there. The line at the
   top of the section says **Masked** then, and **Clear selection** or Esc goes back to the whole image.
 - The **Keep** colours stay as they are, and their rows say so.
 
-**Import...** reads a palette into the table: .hex, .gpl, .pal, .json or Adobe .ase, such as the ones from
-Lospec or Aseprite. **Match by**, under it, sets how the colours of the image take the ones of the palette:
+**With tolerance** is in [Recolor Pro](#recolor-pro): it lists the main colours, and their shades follow each one. The rest
+of the section is the same in both.
+
+**Save as new image** and **Overwrite original** save what the result shows. They save one image, so they're off while the
+preview shows **All palettes**.
+
+### Palettes
+
+The palettes of the image are in one list. Each one has a box to turn it on or off: the ones that are on are the
+versions of the image that **All palettes** shows, one per row, and that the buttons at the bottom save. **X** takes
+a palette out.
+
+Palettes you import or make with **New** are listed for every image. They're on for the image you added them to, and off
+for the others until you turn them on there. Each image also keeps its own **Closest**, **Brightness** or **Index** for them.
+
+Click a palette, in the list or in the preview, to see only that one and change it in the table. Click it again to
+go back to all of them, with none picked; closing it with its arrow does the same. Setting a colour also goes to **Only the table**, and importing a palette goes to
+**All palettes**.
+
+Each palette shows a few of its colours beside its name. The arrow opens it, with all of them and, on an imported
+one, how the image takes them. The one you click opens too. Click one of the colours to change it, there in the list. It changes in that palette only, with
+nothing to store. With a colour of the table selected, a click on one of an imported palette uses it there instead, and
+**Shift+click** changes the palette. **Ctrl+click** finds in the table where it's used.
+
+**+**, after the last colour, adds one, and a right click on a colour has **Remove**, **Copy** and **Paste**:
+
+- With **Closest** and **Brightness**, **+** adds the **To** colour of the settings, and the image is matched again.
+- With **Index**, and in a palette made in the table, **+** adds a colour of the image that isn't in the palette: the one
+  selected in the table, or the next one. Removing one leaves that colour of the image as it is.
+
+**Back to its first colours**, in the **⋮** of an imported one, brings back the colours it came with, removed ones too.
+
+**New** makes a palette with the colours of the image, each in a place of its own. The ones you changed in the table
+go in with their new colours. Change them there to make your own palette. To change them in Aseprite or another tool:
+
+1. Click **New**, then **⋮** > **Export** and a format, such as **HEX**.
+2. Change its colours in the other tool, without changing their order, and save it.
+3. Click **⋮** > **Reload**. For more versions, save the file with other names and **Import...** them.
+
+The **⋮** of every palette, imported or made in the table, has:
+
+- **Rename**: type the new name in the list. Enter sets it, and Esc leaves it as it was.
+- **Duplicate**: starts another palette from this one, with the same colours and the same **Match by**.
+- **Save the table here**: puts the colours of the table in this palette. It asks first when the table is from another
+  one. When you change in the table the palette you clicked, **Save** and **Undo** show under the list too: into the
+  palette, or back to it.
+- **Export**: saves its colours as **HEX**, **JSON** (as Lospec's), **ASE** (Adobe's swatches, for Photoshop and
+  Illustrator) or **GPL** (GIMP and Aseprite). Save an .ase outside of Assets: Unity takes the ones in it for Aseprite images.
+
+Importing a file with the name of a palette in the list asks whether to update that one.
+
+**Import...** adds a palette from a .hex, .gpl, .pal, .json or Adobe .ase file, such as the ones from Lospec or Aseprite. It's kept in
+the list, with nothing to store.
 
 - **Closest** gives every colour of the image the one of the palette that looks closest to it.
 - **Brightness** goes from the darkest to the lightest, which keeps the shading when the palette's hues are far
-  from the image's. Most palettes start with this one.
+  from the image's. Other palettes start with this one.
 - With either of them, the pixels of a smooth edge blend the new colours at its sides, in images with more than 64
   colours.
 - **Index** goes by place: the first colour of the palette takes the place of the first of the image, and so on. It's
-  for a file exported here, and one that looks like it starts with this.
+  for palettes made with **New**, or from a file exported here. An imported file that looks like one starts with this.
+  It works on other images with the same colours too. With more than 256 colours in the image, the palette has the
+  most used ones, and the others stay as they are.
+- Any of them also puts the palette in the table, to change it from there. Importing does too, unless the
+  table has colours you set yourself.
 
-The palette stays there for the next image: click one of the three to use it. **X** takes it out.
+**Save table as** adds the colours you set in the table to the list, for this image: type a name, such as *Hero
+red*, and click **Store**. Clicking it in the list brings the table back as it was, and **Save** stores the current one in its
+place. The table itself stays with its image without storing it: opening the image again brings it back.
 
-**Export...** saves the colours of the image, the new ones included, as HEX, JSON, ASE or GPL. Change the file in
-another tool, keep the order, and import it back: each colour goes to its place.
+A stored palette still works after the image itself is recoloured: a green one stored while the clothes
+were blue turns them green when they're red in the file.
 
-**Save table as** keeps the table under a name, for this image. Click a stored one to put it in the table, and
-again to take it out; its **⋮** exports it. They're stored in `ProjectSettings/RecolorTables.json`, and Recolor
-Pro lists them too. What isn't stored goes when another image is opened.
+To use one on another image with the same colours, such as another sheet of the same character, click it in the list and
+then **New**: that makes a palette with its colours, listed for every image. Turn it on in the other one.
 
-**Save as new image** saves what the result shows.
+They're found by the image's GUID, so they survive a rename or a move, and stored in
+`ProjectSettings/RecolorPalettes.json`, which Recolor Pro reads too.
+
+### Save every palette at once
+
+Two buttons at the bottom save the image with each palette that is on:
+
+- **Generate images** saves one image for each palette, named after it: the palette *red* of `hero.png` saves
+  `hero_red.png`. In its settings, under **▾**, turn off **Image name first** to save `red.png`, and pick a
+  **Folder**. A palette named *Hero red* saves `Hero red.png`, without the image's name twice.
+- **Generate sheet** saves them all in one sprite sheet, sliced into one sprite per palette, or into the image's
+  own sprites on each palette. Its settings, under **▾**, are **Sheet name**,
+  **Columns**, **Include original** and **Folder**. Each palette starts a new row, unless **Columns** is changed.
+  **All palettes** in the preview shows the sheet before saving it.
+
+The settings are kept for each image, and the images take the original's import settings.
 
 ## Recolouring only some parts
 
@@ -235,7 +308,7 @@ To report a bug:
 ## Recolor Pro
 
 [Recolor Pro](https://assetstore.unity.com/packages/tools/sprite-management/recolor-pro-425520), on the Unity Asset Store, adds what sprite sheets need: the selection found on every
-frame, palette swaps that keep the shading, with many palettes side by side, all saved at once, steps, stored
+frame, palette swaps where the shades follow the main colours, steps, stored
 selections, colour variants and transition sheets. It adds them to the
 same Recolor window.
 

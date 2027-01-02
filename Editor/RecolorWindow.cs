@@ -564,16 +564,16 @@ namespace Nefisto.Recolor
 
             if (UsesHue())
             {
-                tolerance = EditorGUILayout.Slider(new GUIContent("Tolerance (degrees)",
+                tolerance = RecolorShared.Slider(new GUIContent("Tolerance (degrees)",
                     "How far around the hue wheel still counts. Every shade of the colour, light or dark, is taken."), tolerance, 0f, 180f);
-                feather = EditorGUILayout.Slider(new GUIContent("Feather (degrees)", "Past the tolerance, how far the change fades out."), feather, 0f, 90f);
-                minSaturation = EditorGUILayout.Slider(new GUIContent("Min saturation", "Greys have no hue, so the ones below this stay as they are."), minSaturation, 0f, 1f);
+                feather = RecolorShared.Slider(new GUIContent("Feather (degrees)", "Past the tolerance, how far the change fades out."), feather, 0f, 90f);
+                minSaturation = RecolorShared.Slider(new GUIContent("Min saturation", "Greys have no hue, so the ones below this stay as they are."), minSaturation, 0f, 1f);
             }
             else
             {
-                rgbTolerance = EditorGUILayout.Slider(new GUIContent("Tolerance",
+                rgbTolerance = RecolorShared.Slider(new GUIContent("Tolerance",
                     "The From colour is a grey, white or black, which has no hue, so the colours close to it in RGB are taken. 0 to 100, where 100 is black to white."), rgbTolerance, 0f, 100f);
-                rgbFeather = EditorGUILayout.Slider(new GUIContent("Feather", "Past the tolerance, how far the change fades out."), rgbFeather, 0f, 50f);
+                rgbFeather = RecolorShared.Slider(new GUIContent("Feather", "Past the tolerance, how far the change fades out."), rgbFeather, 0f, 50f);
                 EditorGUILayout.LabelField("The From colour has no hue, so colours are matched by how close they are in RGB.", EditorStyles.wordWrappedMiniLabel);
             }
 
@@ -587,7 +587,7 @@ namespace Nefisto.Recolor
                 "Pixel art with hard edges has few such pixels, so it changes little there."), cleanEdges);
 
             if (cleanEdges)
-                mixTolerance = EditorGUILayout.Slider(new GUIContent("Mix tolerance",
+                mixTolerance = RecolorShared.Slider(new GUIContent("Mix tolerance",
                     "How far off the line between two colours a pixel can be and still count as their mix. Raise it when loose pixels of the old colour are left in a fade or along an edge; lower it when colours that are not a mix get caught."), mixTolerance, 1f, 48f);
 
             if (EditorGUI.EndChangeCheck())
@@ -815,7 +815,7 @@ namespace Nefisto.Recolor
 
             // The number of controls stays the same from the layout to the repaint, also after an X.
             if (keptColours.Count > 0 || removed >= 0)
-                keepTolerance = EditorGUILayout.Slider(new GUIContent("Keep tolerance",
+                keepTolerance = RecolorShared.Slider(new GUIContent("Keep tolerance",
                     "How close to one of them a colour has to be to stay too, such as another tone of the outline. 0 keeps only the same colour. Lower it when a dark shade next to the outline stays by mistake."), keepTolerance, 0f, 100f);
 
             // Once a drag of the slider ends, and after an undo too.
@@ -1030,7 +1030,7 @@ namespace Nefisto.Recolor
             if (area == AreaMode.ClickedRegion)
             {
                 row.y += rowHeight;
-                edgeStrength = EditorGUI.Slider(row, new GUIContent("Edge strength",
+                edgeStrength = RecolorShared.Slider(row, new GUIContent("Edge strength",
                     "How sharp a change between two neighbouring pixels has to be to stop the region, 0 to 100. Lower it when the region leaks into a part next to it; raise it when it stops inside the part, at a step of its own shading."), edgeStrength, 1f, 100f);
 
                 row.y += rowHeight;

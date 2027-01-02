@@ -6,8 +6,7 @@ using UnityEngine;
 
 namespace Nefisto.Recolor
 {
-    // The tables stored in the Palette swap of Recolor (free), by the GUID of their image so they survive a rename
-    // or a move. Kept as JSON in ProjectSettings, as RecolorKeptColours, so Recolor Pro reads them too.
+    // The tables stored in Recolor 1.3.1 (free), which had a list of its own. They go to RecolorPalettes.
     internal static class RecolorTables
     {
         internal const string Path = "ProjectSettings/RecolorTables.json";
@@ -27,7 +26,7 @@ namespace Nefisto.Recolor
             public string name;
             public List<Swap> swaps = new();
 
-            // Recolor Pro has it in its own list since, where it can have been changed or taken out.
+            // RecolorPalettes has it since, where it can have been changed or taken out.
             public bool inPro;
         }
 
@@ -56,32 +55,10 @@ namespace Nefisto.Recolor
             return new Data();
         }
 
-        internal static List<Table> Of (string guid) => Loaded.tables.Where(table => table.imageGuid == guid).ToList();
-
-        // One with the same name is replaced, in its place.
-        internal static void Store (string guid, string name, IEnumerable<Swap> swaps)
+        // The ones of an image that are still to go. It's asked once for each.
+        internal static List<Table> Take (string guid)
         {
-            var table = Loaded.tables.FirstOrDefault(each => each.imageGuid == guid && string.Equals(each.name, name, StringComparison.OrdinalIgnoreCase));
-
-            if (table == null)
-                Loaded.tables.Add(table = new Table { imageGuid = guid });
-
-            table.name = name;
-            table.swaps = swaps.ToList();
-            table.inPro = false;
-            Write();
-        }
-
-        internal static void Remove (Table table)
-        {
-            Loaded.tables.Remove(table);
-            Write();
-        }
-
-        // The ones of an image Pro doesn't have yet. It's asked once for each.
-        internal static List<Table> TakeForPro (string guid)
-        {
-            var tables = Of(guid).Where(table => !table.inPro).ToList();
+            var tables = Loaded.tables.Where(table => table.imageGuid == guid && !table.inPro).ToList();
 
             foreach (var table in tables)
                 table.inPro = true;

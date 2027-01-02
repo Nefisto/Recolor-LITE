@@ -67,6 +67,12 @@ namespace Nefisto.Recolor
         // result of its own, such as a palette swap: they aren't applied then.
         internal virtual bool ReplaceResult () => false;
 
+        // The palette swap took the result.
+        internal virtual void OnPaletteShown () { }
+
+        // The image in the window isn't the one of its file now, such as a step.
+        internal virtual bool IsNotTheFile => false;
+
         // The height of a row of controls in the header of the original image, under the area controls,
         // or 0 for none.
         internal virtual float OriginalHeaderHeight => 0f;

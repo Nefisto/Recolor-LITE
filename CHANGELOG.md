@@ -2,6 +2,20 @@
 
 All notable changes to Recolor are listed here, newest first.
 
+## 1.3.2
+
+- **Palette swap** is now the same as in Recolor Pro, but for **With tolerance**, where the shades follow a main colour:
+  - **Palettes in one list:** import as many as you want, or make one with **New**. They're listed for every image, each with a box to turn it on or off there.
+  - **All palettes**, in the preview, shows the image with every palette that is on, side by side. Click one to see only it.
+  - **Generate images** saves the image once with each palette that is on, and **Generate sheet** saves them all in one sliced sprite sheet.
+  - Click a colour of a palette to change it. **+** adds one, and a right click takes it out.
+  - The **⋮** of each palette has **Rename**, **Duplicate**, **Save the table here** and **Export**.
+  - The table stays with its image, without storing it.
+- **Palette swap** starts closed in a new window. Open it once and it stays open.
+- Hold **Ctrl** (Cmd on Mac) while dragging a slider to move it in whole numbers.
+- Tables stored with 1.3.1 are in the list of palettes of their image.
+- **Index** and **New** leave out the blends of smooth edges, so a button with hundreds of them has a palette of its few real colours. The blends follow the colours at their sides.
+
 ## 1.3.1
 
 - **Palette swap**, a new section: every colour of the image in a table, each changing to the one you pick. The Keep colours stay.
